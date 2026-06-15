@@ -1,0 +1,9 @@
+﻿venv/
+secret.key
+instance/
+__pycache__/
+*.pyc
+encrypted_files/
+decrypted_files/
+uploads/
+.vscode/

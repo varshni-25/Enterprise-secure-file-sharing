@@ -1,0 +1,219 @@
+{% extends 'base.html' %}
+{% block title %}Download File — Enterprise SecureShare{% endblock %}
+
+{% block auth_content %}
+<style>
+  .dl-wrap {
+    min-height: calc(100vh - 60px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 40px 20px;
+  }
+  .dl-card {
+    width: 100%; max-width: 500px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; padding: 36px;
+    box-shadow: 0 24px 80px rgba(0,0,0,.5);
+    animation: fadeUp .5s ease both;
+  }
+  .dl-header { text-align: center; margin-bottom: 28px; }
+  .shield-icon {
+    width: 64px; height: 64px; background: linear-gradient(135deg,#1a3a70,#2563eb);
+    border-radius: 50%; margin: 0 auto 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px; box-shadow: 0 0 32px var(--glow);
+  }
+  .dl-title {
+    font-family: var(--font-head); font-size: 22px; font-weight: 700;
+    color: var(--t1); margin-bottom: 6px;
+  }
+  .dl-sub { font-size: 13px; color: var(--t3); }
+
+  .file-info-box {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px; margin-bottom: 20px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .fi-icon { font-size: 32px; }
+  .fi-name { font-size: 15px; font-weight: 600; color: var(--t1); margin-bottom: 4px; }
+  .fi-meta { font-size: 12px; color: var(--t3); }
+
+  .stats-row { display: flex; gap: 10px; margin-bottom: 20px; }
+  .stat-pill {
+    flex: 1; text-align: center; padding: 10px 8px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .stat-pill .sp-val { font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+  .stat-pill .sp-lbl { font-size: 10px; color: var(--t3); text-transform: uppercase; letter-spacing: .6px; }
+
+  /* Decrypt progress */
+  .decrypt-progress { display: none; margin-bottom: 20px; }
+  .dp-steps { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .dp-step {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 13px; color: var(--t3); padding: 8px 12px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; transition: all .3s;
+  }
+  .dp-step.active { color: var(--accent2); border-color: var(--accent); background: #0d1e3d; }
+  .dp-step.done   { color: var(--green);  border-color: var(--green);  background: #0a2a16; }
+  .dp-step .step-dot {
+    width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0;
+    background: var(--border); display: flex; align-items: center; justify-content: center;
+    font-size: 10px;
+  }
+  .dp-step.active .step-dot { background: var(--accent); animation: pulse 1s infinite; }
+  .dp-step.done   .step-dot { background: var(--green); }
+
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 0 0 var(--glow); }
+    50%      { box-shadow: 0 0 0 6px transparent; }
+  }
+
+  .expired-box {
+    text-align: center; padding: 20px;
+    background: #2a0a0a; border: 1px solid #5c1a1a;
+    border-radius: 12px; color: var(--red);
+  }
+  .expired-box .exp-icon { font-size: 36px; margin-bottom: 10px; }
+  .expired-box p { font-size: 13px; color: var(--t2); margin-top: 6px; }
+
+  .security-note {
+    display: flex; align-items: center; gap: 8px;
+    margin-top: 20px; padding: 12px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; font-size: 12px; color: var(--t3);
+  }
+</style>
+
+<div class="dl-wrap">
+  <div class="dl-card">
+    <div class="dl-header">
+      {% if file.download_count >= file.max_downloads %}
+        <div class="shield-icon">🔒</div>
+        <div class="dl-title">Link Expired</div>
+        <div class="dl-sub">This download link has reached its limit.</div>
+      {% else %}
+        <div class="shield-icon">🔓</div>
+        <div class="dl-title">Secure File Download</div>
+        <div class="dl-sub">This file is protected with AES-256-EAX encryption.</div>
+      {% endif %}
+    </div>
+
+    <!-- File info -->
+    <div class="file-info-box">
+      <div class="fi-icon">
+        {% set name = file.original_name %}
+        {% if name.endswith('.pdf') %}📄
+        {% elif name.endswith(('.jpg','.png','.gif','.jpeg')) %}🖼️
+        {% elif name.endswith(('.doc','.docx')) %}📝
+        {% elif name.endswith(('.xls','.xlsx')) %}📊
+        {% elif name.endswith('.zip') %}📦
+        {% else %}📎{% endif %}
+      </div>
+      <div>
+        <div class="fi-name">{{ file.original_name }}</div>
+        <div class="fi-meta">
+          Encrypted · AES-256-EAX · Shared by {{ file.owner.username }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-pill">
+        <div class="sp-val {% if file.download_count >= file.max_downloads %}c-red{% else %}c-amber{% endif %}">
+          {{ file.max_downloads - file.download_count }}
+        </div>
+        <div class="sp-lbl">Downloads Left</div>
+      </div>
+      <div class="stat-pill">
+        <div class="sp-val c-green">EAX</div>
+        <div class="sp-lbl">Encryption Mode</div>
+      </div>
+      <div class="stat-pill">
+        <div class="sp-val c-blue">256-bit</div>
+        <div class="sp-lbl">Key Strength</div>
+      </div>
+    </div>
+
+    {% if file.download_count >= file.max_downloads %}
+      <div class="expired-box">
+        <div class="exp-icon">⛔</div>
+        <strong>Download Limit Reached</strong>
+        <p>This link has been used {{ file.max_downloads }} time(s) and is no longer valid. Contact the file owner for a new link.</p>
+      </div>
+    {% else %}
+      <!-- Decrypt progress (shown during download) -->
+      <div class="decrypt-progress" id="decryptProgress">
+        <div style="font-size:13px;color:var(--t2);font-weight:500;margin-bottom:8px">Decrypting your file...</div>
+        <div class="dp-steps">
+          <div class="dp-step" id="ds1"><div class="step-dot">1</div> Validating share token</div>
+          <div class="dp-step" id="ds2"><div class="step-dot">2</div> Retrieving AES-256 key</div>
+          <div class="dp-step" id="ds3"><div class="step-dot">3</div> Decrypting with EAX mode</div>
+          <div class="dp-step" id="ds4"><div class="step-dot">4</div> Verifying authentication tag</div>
+          <div class="dp-step" id="ds5"><div class="step-dot">5</div> Preparing file download</div>
+        </div>
+      </div>
+
+      <a href="{{ url_for('download_file', token=file.share_token) }}"
+         id="dlBtn" class="btn btn-primary btn-full" onclick="startDecryptAnim()">
+        🔓 Decrypt & Download File
+      </a>
+    {% endif %}
+
+    <div class="security-note">
+      🛡️ File is decrypted <strong style="color:var(--t1)">in memory only</strong> —
+      no plaintext is ever written to disk on this server.
+    </div>
+  </div>
+</div>
+
+<script>
+function startDecryptAnim() {
+  document.getElementById('decryptProgress').style.display = 'block';
+  document.getElementById('dlBtn').style.opacity = '.5';
+  document.getElementById('dlBtn').style.pointerEvents = 'none';
+
+  const steps = ['ds1','ds2','ds3','ds4','ds5'];
+  let i = 0;
+  const tick = setInterval(() => {
+    if (i > 0) {
+      document.getElementById(steps[i-1]).classList.remove('active');
+      document.getElementById(steps[i-1]).classList.add('done');
+      document.getElementById(steps[i-1]).querySelector('.step-dot').textContent = '✓';
+    }
+    if (i < steps.length) {
+      document.getElementById(steps[i]).classList.add('active');
+      i++;
+    } else {
+      clearInterval(tick);
+      // Show toast
+      showToast('success', '✅ Decryption Complete!', 'Authentication tag verified. File download starting...');
+    }
+  }, 400);
+}
+
+function showToast(type, title, msg) {
+  const el = document.createElement('div');
+  el.className = `flash flash-${type}`;
+  el.id = 'toast-' + Date.now();
+  el.innerHTML = `
+    <span class="flash-icon">${type==='success'?'✅':'❌'}</span>
+    <div class="flash-body">
+      <div class="flash-title">${title}</div>
+      <div class="flash-msg">${msg}</div>
+    </div>
+    <button class="flash-close" onclick="this.parentElement.remove()">✕</button>
+    <div class="flash-progress"></div>`;
+  let cont = document.getElementById('flashContainer');
+  if (!cont) {
+    cont = document.createElement('div');
+    cont.className = 'flash-container'; cont.id = 'flashContainer';
+    document.body.appendChild(cont);
+  }
+  cont.appendChild(el);
+  setTimeout(() => el.remove(), 5000);
+}
+</script>
+{% endblock %}

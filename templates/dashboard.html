@@ -1,0 +1,181 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — Enterprise SecureShare{% endblock %}
+
+{% block content %}
+<style>
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr));
+    gap: 16px; margin-bottom: 28px;
+  }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px;
+    animation: fadeUp .4s ease both;
+  }
+  .stat-card:nth-child(1){animation-delay:.05s}
+  .stat-card:nth-child(2){animation-delay:.10s}
+  .stat-card:nth-child(3){animation-delay:.15s}
+  .stat-card:nth-child(4){animation-delay:.20s}
+  .stat-label { font-size: 11px; color: var(--t3); text-transform: uppercase; letter-spacing: .8px; margin-bottom: 8px; }
+  .stat-value { font-family: var(--font-head); font-size: 30px; font-weight: 700; line-height: 1; }
+  .stat-sub { font-size: 12px; color: var(--t3); margin-top: 6px; }
+  .c-blue  { color: var(--accent2); }
+  .c-green { color: var(--green); }
+  .c-amber { color: var(--amber); }
+  .c-red   { color: var(--red); }
+
+  .section-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .section-title {
+    font-family: var(--font-head); font-size: 16px; font-weight: 600; color: var(--t1);
+  }
+
+  .file-table { width: 100%; border-collapse: collapse; }
+  .file-table th {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .8px;
+    color: var(--t3); font-weight: 600; padding: 10px 14px;
+    border-bottom: 1px solid var(--border); text-align: left;
+  }
+  .file-table td {
+    padding: 14px 14px; border-bottom: 1px solid var(--border);
+    font-size: 13px; color: var(--t2); vertical-align: middle;
+  }
+  .file-table tr:last-child td { border-bottom: none; }
+  .file-table tr:hover td { background: var(--surface2); }
+  .file-name-cell { display: flex; align-items: center; gap: 10px; }
+  .file-icon {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: #1a3a70; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; flex-shrink: 0;
+  }
+  .file-name { color: var(--t1); font-weight: 500; font-size: 14px; }
+  .file-meta { font-size: 11px; color: var(--t3); margin-top: 1px; }
+  .empty-state {
+    text-align: center; padding: 60px 20px;
+    color: var(--t3);
+  }
+  .empty-state .empty-icon { font-size: 48px; margin-bottom: 14px; opacity: .4; }
+  .empty-state p { font-size: 14px; margin-bottom: 20px; }
+  .copy-btn {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 10px; font-size: 12px;
+    color: var(--t2); cursor: pointer; transition: all .15s;
+    font-family: var(--font-body);
+  }
+  .copy-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+  .copy-btn.copied { border-color: var(--green); color: var(--green); }
+</style>
+
+<div class="page-header fade-up">
+  <div class="page-title">Welcome back, {{ current_user.username }} 👋</div>
+  <div class="page-sub">Here's an overview of your encrypted file activity.</div>
+</div>
+
+<!-- STAT CARDS -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Total Files</div>
+    <div class="stat-value c-blue">{{ files|length }}</div>
+    <div class="stat-sub">all encrypted</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Encryption</div>
+    <div class="stat-value c-green">100%</div>
+    <div class="stat-sub">AES-256-EAX</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Active Links</div>
+    <div class="stat-value c-amber">{{ files|selectattr('download_count','lt', files|map(attribute='max_downloads')|list|first if files else 0)|list|length if files else 0 }}</div>
+    <div class="stat-sub">shareable tokens</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Status</div>
+    <div class="stat-value c-green" style="font-size:20px;padding-top:6px">🛡️ Secure</div>
+    <div class="stat-sub">all systems normal</div>
+  </div>
+</div>
+
+<!-- FILE TABLE -->
+<div class="card fade-up fade-up-2">
+  <div class="section-head">
+    <div class="section-title">📁 My Encrypted Files</div>
+    <a href="{{ url_for('upload_file') }}" class="btn btn-primary btn-sm">⬆️ Upload New File</a>
+  </div>
+
+  {% if files %}
+  <table class="file-table">
+    <thead>
+      <tr>
+        <th>File</th>
+        <th>Size</th>
+        <th>Uploaded</th>
+        <th>Downloads</th>
+        <th>Status</th>
+        <th>Share Link</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for f in files %}
+      <tr>
+        <td>
+          <div class="file-name-cell">
+            <div class="file-icon">
+              {% if f.original_name.endswith('.pdf') %}📄
+              {% elif f.original_name.endswith(('.jpg','.png','.gif')) %}🖼️
+              {% elif f.original_name.endswith(('.doc','.docx')) %}📝
+              {% elif f.original_name.endswith(('.xls','.xlsx')) %}📊
+              {% elif f.original_name.endswith('.zip') %}📦
+              {% else %}📎{% endif %}
+            </div>
+            <div>
+              <div class="file-name">{{ f.original_name }}</div>
+              <div class="file-meta">Encrypted · AES-256-EAX</div>
+            </div>
+          </div>
+        </td>
+        <td>—</td>
+        <td>{{ f.upload_time.strftime('%b %d, %Y') }}</td>
+        <td>
+          <span class="{% if f.download_count >= f.max_downloads %}c-red{% else %}c-amber{% endif %}">
+            {{ f.download_count }}/{{ f.max_downloads }}
+          </span>
+        </td>
+        <td>
+          {% if f.download_count >= f.max_downloads %}
+            <span class="badge badge-red">Expired</span>
+          {% else %}
+            <span class="badge badge-green">● Active</span>
+          {% endif %}
+        </td>
+        <td>
+          <button class="copy-btn" id="cb-{{ f.id }}"
+            onclick="copyLink('{{ request.host_url }}download/{{ f.share_token }}','cb-{{ f.id }}')">
+            🔗 Copy Link
+          </button>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">📭</div>
+    <p>No files uploaded yet. Upload your first file to get started.</p>
+    <a href="{{ url_for('upload_file') }}" class="btn btn-primary">⬆️ Upload Your First File</a>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+  function copyLink(url, btnId) {
+    navigator.clipboard.writeText(url).then(() => {
+      const btn = document.getElementById(btnId);
+      btn.textContent = '✅ Copied!';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = '🔗 Copy Link'; btn.classList.remove('copied'); }, 2000);
+    });
+  }
+</script>
+{% endblock %}

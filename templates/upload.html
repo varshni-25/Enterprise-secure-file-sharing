@@ -1,0 +1,302 @@
+{% extends 'base.html' %}
+{% block title %}Upload File — Enterprise SecureShare{% endblock %}
+
+{% block content %}
+<style>
+  .upload-grid { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
+  @media(max-width:900px){ .upload-grid { grid-template-columns: 1fr; } }
+
+  .drop-zone {
+    border: 2px dashed var(--border); border-radius: 16px;
+    padding: 60px 32px; text-align: center;
+    transition: all .25s; cursor: pointer; position: relative;
+    background: var(--surface);
+  }
+  .drop-zone.drag-over {
+    border-color: var(--accent2);
+    background: #0d1e3d;
+    box-shadow: 0 0 40px var(--glow);
+  }
+  .drop-zone.has-file {
+    border-color: var(--green); border-style: solid;
+  }
+  .drop-icon { font-size: 52px; margin-bottom: 16px; transition: transform .2s; }
+  .drop-zone.drag-over .drop-icon { transform: translateY(-6px) scale(1.1); }
+  .drop-title {
+    font-family: var(--font-head); font-size: 18px; font-weight: 700;
+    color: var(--t1); margin-bottom: 8px;
+  }
+  .drop-sub { font-size: 13px; color: var(--t3); margin-bottom: 20px; }
+  .drop-input { display: none; }
+  .file-selected {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px;
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 20px; text-align: left;
+  }
+  .file-selected .file-icon { font-size: 28px; }
+  .file-selected .file-info .name { font-size: 14px; color: var(--t1); font-weight: 500; }
+  .file-selected .file-info .size { font-size: 12px; color: var(--t3); margin-top: 2px; }
+
+  /* Progress bar */
+  .progress-wrap {
+    display: none; margin-top: 24px;
+  }
+  .progress-label {
+    display: flex; justify-content: space-between;
+    font-size: 12px; color: var(--t3); margin-bottom: 6px;
+  }
+  .progress-bar-bg {
+    height: 6px; background: var(--border); border-radius: 3px; overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%; background: var(--accent);
+    border-radius: 3px; width: 0%;
+    transition: width .3s ease;
+    box-shadow: 0 0 8px var(--glow);
+  }
+  .progress-steps {
+    display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap;
+  }
+  .pstep {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 12px; color: var(--t3); padding: 5px 10px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; transition: all .3s;
+  }
+  .pstep.active { color: var(--accent2); border-color: var(--accent); background: #0d1e3d; }
+  .pstep.done   { color: var(--green);  border-color: var(--green);  background: #0a2a16; }
+
+  /* Info panel */
+  .info-panel .card { margin-bottom: 14px; }
+  .info-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .info-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .info-key { color: var(--t3); }
+  .info-val { color: var(--t1); font-weight: 500; font-size: 12px; }
+  .info-val .badge { font-size: 11px; }
+</style>
+
+<div class="page-header fade-up">
+  <div class="page-title">⬆️ Upload & Encrypt File</div>
+  <div class="page-sub">Your file will be encrypted with AES-256-EAX before being stored.</div>
+</div>
+
+<div class="upload-grid">
+  <!-- LEFT: Upload zone -->
+  <div class="fade-up fade-up-1">
+    <form id="uploadForm" enctype="multipart/form-data">
+      <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <div class="drop-icon" id="dropIcon">☁️</div>
+        <div class="drop-title">Drag & drop your file here</div>
+        <div class="drop-sub">or click to browse &nbsp;·&nbsp; Max 16 MB</div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">
+          📂 Browse Files
+        </button>
+        <input type="file" name="file" id="fileInput" class="drop-input"/>
+        <div class="file-selected" id="fileSelected" style="display:none">
+          <span class="file-icon" id="selIcon">📎</span>
+          <div class="file-info">
+            <div class="name" id="selName">—</div>
+            <div class="size" id="selSize">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress -->
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-label">
+          <span id="pLabel">Encrypting file...</span>
+          <span id="pPct">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="pFill"></div>
+        </div>
+        <div class="progress-steps">
+          <div class="pstep" id="st1">📖 Reading file</div>
+          <div class="pstep" id="st2">🔑 Generating key</div>
+          <div class="pstep" id="st3">🔐 Encrypting (EAX)</div>
+          <div class="pstep" id="st4">💾 Saving securely</div>
+          <div class="pstep" id="st5">🔗 Creating share link</div>
+        </div>
+      </div>
+
+      <!-- Share link result -->
+      <div id="resultBox" style="display:none; margin-top:20px">
+        <div class="card" style="border-color:var(--green)">
+          <div style="font-size:13px;color:var(--t3);margin-bottom:8px">🔗 Shareable Link</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input type="text" id="shareUrl" class="form-control" readonly
+                   style="font-size:13px;color:var(--accent2);background:var(--bg)"/>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="copyShareUrl()">Copy</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" id="submitBtn" class="btn btn-primary btn-full"
+              style="margin-top:20px" disabled>
+        🔐 Encrypt & Upload
+      </button>
+    </form>
+  </div>
+
+  <!-- RIGHT: Info panel -->
+  <div class="info-panel fade-up fade-up-2">
+    <div class="card">
+      <div class="card-title">🔐 Encryption Details</div>
+      <div class="card-sub">Applied automatically on every upload</div>
+      <div class="info-row">
+        <span class="info-key">Algorithm</span>
+        <span class="info-val"><span class="badge badge-blue">AES-256-EAX</span></span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Key length</span>
+        <span class="info-val">256 bits (32 bytes)</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Nonce</span>
+        <span class="info-val">16 bytes, random</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Auth tag</span>
+        <span class="info-val">16 bytes (integrity)</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Padding</span>
+        <span class="info-val">None (EAX handles all sizes)</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Storage</span>
+        <span class="info-val">Encrypted .enc file</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">ℹ️ How it works</div>
+      <div style="font-size:13px;color:var(--t2);line-height:1.7">
+        <p style="margin-bottom:8px">1. A <strong style="color:var(--t1)">random 256-bit key</strong> is generated for your file.</p>
+        <p style="margin-bottom:8px">2. The file is encrypted using <strong style="color:var(--t1)">AES-EAX mode</strong>, producing a nonce + auth tag + ciphertext.</p>
+        <p style="margin-bottom:8px">3. A <strong style="color:var(--t1)">unique share token</strong> (UUID) is created for secure sharing.</p>
+        <p>4. Only the <strong style="color:var(--t1)">encrypted .enc file</strong> is ever written to disk.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const dropZone   = document.getElementById('dropZone');
+const fileInput  = document.getElementById('fileInput');
+const submitBtn  = document.getElementById('submitBtn');
+
+// Drag events
+['dragenter','dragover'].forEach(e => dropZone.addEventListener(e, ev => {
+  ev.preventDefault(); dropZone.classList.add('drag-over');
+}));
+['dragleave','drop'].forEach(e => dropZone.addEventListener(e, ev => {
+  ev.preventDefault(); dropZone.classList.remove('drag-over');
+}));
+dropZone.addEventListener('drop', ev => {
+  fileInput.files = ev.dataTransfer.files;
+  showFileInfo(ev.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) showFileInfo(fileInput.files[0]);
+});
+
+function showFileInfo(file) {
+  const icons = { pdf:'📄', jpg:'🖼️', png:'🖼️', docx:'📝', xlsx:'📊', zip:'📦' };
+  const ext = file.name.split('.').pop().toLowerCase();
+  document.getElementById('selIcon').textContent = icons[ext] || '📎';
+  document.getElementById('selName').textContent = file.name;
+  document.getElementById('selSize').textContent = (file.size/1024).toFixed(1) + ' KB';
+  document.getElementById('fileSelected').style.display = 'flex';
+  document.getElementById('dropIcon').textContent = '✅';
+  dropZone.classList.add('has-file');
+  submitBtn.disabled = false;
+}
+
+// Upload with fake progress simulation
+document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!fileInput.files[0]) return;
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = '🔄 Encrypting...';
+  document.getElementById('progressWrap').style.display = 'block';
+
+  // Simulate steps
+  const steps = ['st1','st2','st3','st4','st5'];
+  const pcts  = [20, 40, 65, 85, 100];
+  let i = 0;
+  const tick = setInterval(() => {
+    if (i > 0) document.getElementById(steps[i-1]).classList.replace('active','done');
+    if (i < steps.length) {
+      document.getElementById(steps[i]).classList.add('active');
+      document.getElementById('pFill').style.width = pcts[i] + '%';
+      document.getElementById('pPct').textContent = pcts[i] + '%';
+      document.getElementById('pLabel').textContent =
+        ['Reading file...','Generating AES-256 key...','Encrypting with EAX mode...','Saving encrypted file...','Generating share link...'][i];
+      i++;
+    } else { clearInterval(tick); }
+  }, 500);
+
+  // Actual upload
+  const fd = new FormData(e.target);
+  try {
+    const res  = await fetch('{{ url_for("upload_file") }}', { method: 'POST', body: fd });
+    const data = await res.json();
+    clearInterval(tick);
+    steps.forEach(s => {
+      document.getElementById(s).classList.remove('active');
+      document.getElementById(s).classList.add('done');
+    });
+    document.getElementById('pFill').style.width = '100%';
+    document.getElementById('pPct').textContent  = '100%';
+    document.getElementById('pLabel').textContent = '✅ Encryption complete!';
+
+    if (data.share_url) {
+      const url = window.location.origin + data.share_url;
+      document.getElementById('shareUrl').value = url;
+      document.getElementById('resultBox').style.display = 'block';
+    }
+    submitBtn.textContent = '✅ Uploaded Successfully!';
+    submitBtn.style.background = 'var(--green)';
+
+    // Trigger success flash
+    showToast('success', '🔐 Encryption Complete!', 'Your file has been encrypted with AES-256-EAX and uploaded successfully.');
+  } catch(err) {
+    clearInterval(tick);
+    submitBtn.disabled = false;
+    submitBtn.textContent = '🔐 Encrypt & Upload';
+    showToast('danger', 'Upload Failed', 'Something went wrong. Please try again.');
+  }
+});
+
+function copyShareUrl() {
+  const url = document.getElementById('shareUrl').value;
+  navigator.clipboard.writeText(url).then(() => {
+    showToast('success', 'Link Copied!', 'Share link copied to clipboard.');
+  });
+}
+
+function showToast(type, title, msg) {
+  const icons = { success:'✅', danger:'❌', warning:'⚠️', info:'ℹ️' };
+  const el = document.createElement('div');
+  el.className = `flash flash-${type}`;
+  el.id = 'toast-' + Date.now();
+  el.innerHTML = `
+    <span class="flash-icon">${icons[type]}</span>
+    <div class="flash-body">
+      <div class="flash-title">${title}</div>
+      <div class="flash-msg">${msg}</div>
+    </div>
+    <button class="flash-close" onclick="this.parentElement.remove()">✕</button>
+    <div class="flash-progress"></div>`;
+  document.getElementById('flashContainer').appendChild(el);
+  setTimeout(() => el.remove(), 4500);
+}
+</script>
+{% endblock %}

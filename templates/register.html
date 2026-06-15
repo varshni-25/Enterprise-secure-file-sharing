@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+{% block title %}Create Account — Enterprise SecureShare{% endblock %}
+
+{% block auth_content %}
+<style>
+  .auth-wrap {
+    min-height: calc(100vh - 60px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 40px 20px;
+  }
+  .auth-card {
+    width: 100%; max-width: 440px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; padding: 40px;
+    box-shadow: 0 24px 80px rgba(0,0,0,.5);
+    animation: fadeUp .5s ease both;
+  }
+  .auth-logo { text-align: center; margin-bottom: 28px; }
+  .auth-logo .lock-big {
+    width: 56px; height: 56px; background: var(--accent);
+    border-radius: 16px; margin: 0 auto 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px; box-shadow: 0 0 32px var(--glow);
+  }
+  .auth-title {
+    font-family: var(--font-head); font-size: 22px; font-weight: 700;
+    color: var(--t1); text-align: center; margin-bottom: 6px;
+  }
+  .auth-sub { font-size: 13px; color: var(--t3); text-align: center; margin-bottom: 32px; }
+  .input-wrap { position: relative; }
+  .input-icon {
+    position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+    font-size: 15px; pointer-events: none;
+  }
+  .input-wrap .form-control { padding-left: 38px; }
+  .pw-strength { margin-top: 6px; }
+  .pw-bars { display: flex; gap: 4px; margin-bottom: 4px; }
+  .pw-bar {
+    flex: 1; height: 3px; border-radius: 2px;
+    background: var(--border); transition: background .3s;
+  }
+  .pw-bar.weak   { background: var(--red); }
+  .pw-bar.medium { background: var(--amber); }
+  .pw-bar.strong { background: var(--green); }
+  .pw-label { font-size: 11px; color: var(--t3); }
+  .auth-footer {
+    text-align: center; margin-top: 20px;
+    font-size: 13px; color: var(--t3);
+  }
+  .auth-footer a { color: var(--accent2); text-decoration: none; }
+  .auth-footer a:hover { text-decoration: underline; }
+  .enc-badge {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    margin-top: 20px; padding: 10px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; font-size: 12px; color: var(--t3);
+  }
+  .enc-badge span { color: var(--green); font-weight: 600; }
+</style>
+
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="lock-big">🛡️</div>
+      <div class="auth-title">Create Account</div>
+      <div class="auth-sub">Join Enterprise SecureShare</div>
+    </div>
+
+    <form method="POST" action="{{ url_for('register') }}">
+      <div class="form-group">
+        <label class="form-label">Full Name</label>
+        <div class="input-wrap">
+          <span class="input-icon">👤</span>
+          <input type="text" name="username" class="form-control"
+                 placeholder="John Doe" required autofocus/>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <div class="input-wrap">
+          <span class="input-icon">✉️</span>
+          <input type="email" name="email" class="form-control"
+                 placeholder="you@company.com" required/>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <div class="input-wrap">
+          <span class="input-icon">🔑</span>
+          <input type="password" name="password" id="pwField" class="form-control"
+                 placeholder="Min. 8 characters" required oninput="checkStrength(this.value)"/>
+        </div>
+        <div class="pw-strength">
+          <div class="pw-bars">
+            <div class="pw-bar" id="b1"></div>
+            <div class="pw-bar" id="b2"></div>
+            <div class="pw-bar" id="b3"></div>
+            <div class="pw-bar" id="b4"></div>
+          </div>
+          <div class="pw-label" id="pwLabel">Enter a password</div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-full" style="margin-top:8px">
+        🚀 Create Secure Account
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      Already have an account? <a href="{{ url_for('login') }}">Sign in →</a>
+    </div>
+
+    <div class="enc-badge">
+      🔒 Passwords hashed with <span>bcrypt</span> — never stored in plaintext
+    </div>
+  </div>
+</div>
+
+<script>
+  function checkStrength(pw) {
+    let score = 0;
+    if (pw.length >= 8)  score++;
+    if (/[A-Z]/.test(pw)) score++;
+    if (/[0-9]/.test(pw)) score++;
+    if (/[^A-Za-z0-9]/.test(pw)) score++;
+    const bars   = ['b1','b2','b3','b4'];
+    const labels = ['','Weak','Medium','Strong','Very Strong'];
+    const cls    = ['','weak','medium','strong','strong'];
+    bars.forEach((id,i) => {
+      const el = document.getElementById(id);
+      el.className = 'pw-bar' + (i < score ? ' ' + cls[score] : '');
+    });
+    document.getElementById('pwLabel').textContent = pw.length ? labels[score] : 'Enter a password';
+    document.getElementById('pwLabel').style.color =
+      score <= 1 ? 'var(--red)' : score === 2 ? 'var(--amber)' : 'var(--green)';
+  }
+</script>
+{% endblock %}
